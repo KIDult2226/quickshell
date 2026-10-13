@@ -1,3 +1,4 @@
+find_package(Qt6 REQUIRED COMPONENTS Concurrent)
 pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(WaylandProtocols REQUIRED wayland-protocols>=1.41)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
@@ -24,7 +25,7 @@ qt_add_qml_module(ClavisWindowPreview
         src/capture_image.h src/capture_image.cpp ${capture_protocols}
     OUTPUT_DIRECTORY ${CLAVIS_QML_BUILD_DIR}/Clavis/WindowPreview)
 target_include_directories(ClavisWindowPreview PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(ClavisWindowPreview PRIVATE Qt6::Quick Qt6::Qml PkgConfig::WaylandClient)
+target_link_libraries(ClavisWindowPreview PRIVATE Qt6::Quick Qt6::Qml Qt6::Concurrent PkgConfig::WaylandClient)
 option(CLAVIS_BUILD_WINDOW_PREVIEW_PROBE "Build the standalone ext window capture probe" OFF)
 if(CLAVIS_BUILD_WINDOW_PREVIEW_PROBE)
     add_subdirectory(${CLAVIS_SOURCE_ROOT}/tools/window-preview ${CMAKE_CURRENT_BINARY_DIR}/probe)

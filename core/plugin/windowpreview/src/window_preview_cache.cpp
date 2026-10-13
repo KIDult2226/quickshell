@@ -34,7 +34,7 @@ bool WindowPreviewCache::store(quint64 generation, const QString &id, const QIma
         return false;
     QImage owned = image.width() > 512 || image.height() > 512
                        ? image.scaled(512, 512, Qt::KeepAspectRatio, Qt::SmoothTransformation)
-                       : image.copy();
+                       : image;
     owned = owned.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     if (owned.isNull() || owned.sizeInBytes() > m_budget)
         return false;
