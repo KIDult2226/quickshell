@@ -11,6 +11,27 @@
 
 ---
 
+## 总览 / Overview
+
+![Y900 Dux Settings（Quickshell 运行时）](docs/assets/y900/overview.png)
+
+实机：Lenovo Y900 13"（TB522FU / SM8750）· Arch Linux ARM64 · Dux Shell 2.0（`dms qs`，Quickshell 0.3.2 / `quickshell-git`）· 3840×2560 @120Hz 3× HiDPI。
+
+### 一眼看懂有什么改变 / At a glance
+
+| 方面 | 上游原版 | 本 fork |
+| --- | --- | --- |
+| 窗口预览缩放（legacy ClavisShell 1.x） | 同步缩放、每次重建纹理 | `dms-preview-local`：异步缩放 + 自有纹理缓存，避免主线程阻塞与重复分配 |
+| 当前 Dux 2.0 栈 | — | 使用 `quickshell-mirror/quickshell` 的 `quickshell-git` 包；Dux Shell 的控制中心、设置与桌面部件由 Quickshell 渲染 |
+| 设备验证 | — | Y900 Dux 桌面预览路径实测（legacy）；当前栈随 `desktop-env-stack-aarch64` 发布 |
+
+### GIF 演示 / Demos
+
+| 功能 | 演示 |
+| --- | --- |
+| Dux Shell 控制中心（Quickshell 运行时；用户/网络等隐私区域已模糊） | ![Quickshell control center](docs/assets/y900/demo-quickshell-shell.gif) |
+
+---
 
 > [!NOTE]
 > This project is under active development.
