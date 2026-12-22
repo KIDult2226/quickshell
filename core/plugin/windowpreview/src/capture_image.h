@@ -1,10 +1,13 @@
 #pragma once
 #include "window_capture_probe.h"
 #include "window_preview_cache.h"
+#include <QImage>
 #include <QPointer>
-#include <QQuickPaintedItem>
+#include <QQuickItem>
 
-class CaptureImage : public QQuickPaintedItem {
+class QSGNode;
+
+class CaptureImage : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(WindowCaptureProbe *capture READ capture WRITE setCapture NOTIFY captureChanged)
@@ -15,13 +18,19 @@ class CaptureImage : public QQuickPaintedItem {
     void setCapture(WindowCaptureProbe *capture);
     WindowPreviewFrame *frame() const { return m_frame; }
     void setFrame(WindowPreviewFrame *frame);
-    void paint(QPainter *painter) override;
   signals:
     void captureChanged();
     void frameChanged();
 
+
+  protected:
+    QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
+
   private:
+    void updateImage(const QImage &image);
+
     QPointer<WindowCaptureProbe> m_capture;
     QPointer<WindowPreviewFrame> m_frame;
     QImage m_image;
+    quint64 m_imageRevision = 0;
 };

@@ -3,8 +3,10 @@
 #include "ext-image-capture-source-v1-client-protocol.h"
 #include "ext-image-copy-capture-v1-client-protocol.h"
 #include <QElapsedTimer>
+#include <QFutureWatcher>
 #include <QSocketNotifier>
 #include <QTimer>
+#include <QtConcurrent/QtConcurrentRun>
 #include <cerrno>
 #include <cstring>
 #include <limits>
@@ -56,17 +58,50 @@ struct WindowCaptureProbe::Private {
     bool batch = false;
     bool constrained = false;
     wl_buffer *buffer = nullptr;
-    void *pixels = MAP_FAILED;
-    size_t bytes = 0;
+    struct MappedPixels {
+        void *address;
+        size_t length;
+        MappedPixels(void *address, size_t length) : address(address), length(length) {}
+        ~MappedPixels() { munmap(address, length); }
+    };
+    std::shared_ptr<MappedPixels> mapping;
     int stride = 0;
     int retries = 0;
     uint32_t transform = 0;
     QImage::Format imageFormat = QImage::Format_Invalid;
+    QFutureWatcher<QImage> processed;
+    bool processingImage = false;
+    quint64 captureGeneration = 0;
+    quint64 processingGeneration = 0;
+    QSize processingSize;
 
     explicit Private(WindowCaptureProbe *owner) : q(owner)
     {
         next.setSingleShot(true);
         QObject::connect(&next, &QTimer::timeout, q, [this] { capture(); });
+        QObject::connect(&processed, &QFutureWatcher<QImage>::finished, q, [this] {
+            processingImage = false;
+            // A closed, switched or disconnected session cannot publish its old frame.
+            if (processingGeneration != captureGeneration || !session) {
+                if (session && constrained && !batch)
+                    next.start(0);
+                return;
+            }
+            image = processed.result();
+            if (image.isNull()) {
+                fail("image-copy-failed");
+                return;
+            }
+            sourceSize = processingSize;
+            if (!frames)
+                firstMs = elapsed.elapsed();
+            ++frames;
+            retries = 0;
+            // Reuse the SHM buffer only after the worker has finished reading it.
+            next.start(frameInterval);
+            emit q->changed();
+            emit q->imageChanged();
+        });
         handshake.setSingleShot(true);
         QObject::connect(&handshake, &QTimer::timeout, q, [this] {
             fail("registry-timeout");
@@ -95,14 +130,13 @@ struct WindowCaptureProbe::Private {
         if (buffer)
             wl_buffer_destroy(buffer);
         buffer = nullptr;
-        if (pixels != MAP_FAILED)
-            munmap(pixels, bytes);
-        pixels = MAP_FAILED;
-        bytes = 0;
+        // A worker keeps the mapping alive after the Wayland buffer is destroyed.
+        mapping.reset();
         allocated = {};
     }
     void stop()
     {
+        ++captureGeneration;
         next.stop();
         if (frame)
             ext_image_copy_capture_frame_v1_destroy(frame);
@@ -202,13 +236,13 @@ struct WindowCaptureProbe::Private {
             fail("shm-allocation-failed");
             return false;
         }
-        pixels = mmap(nullptr, size_t(length), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        void *pixels = mmap(nullptr, size_t(length), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         if (pixels == MAP_FAILED) {
             ::close(fd);
             fail("shm-map-failed");
             return false;
         }
-        bytes = size_t(length);
+        mapping = std::make_shared<MappedPixels>(pixels, size_t(length));
         stride = int(current.width * 4);
         auto *pool = wl_shm_create_pool(shm, fd, int(length));
         buffer = wl_shm_pool_create_buffer(pool, 0, int(current.width), int(current.height), stride,
@@ -314,7 +348,7 @@ const ext_image_copy_capture_session_v1_listener WindowCaptureProbe::Private::se
         d->current = d->pending;
         d->batch = false;
         d->constrained = true;
-        if (!d->frame)
+        if (!d->frame && !d->processingImage)
             d->next.start(0);
     },
     [](void *data, ext_image_copy_capture_session_v1 *) {
@@ -336,26 +370,22 @@ const ext_image_copy_capture_frame_v1_listener WindowCaptureProbe::Private::fram
             d->fail("unsupported-buffer-transform");
             return;
         }
-        d->sourceSize = QSize(int(d->allocated.width), int(d->allocated.height));
-        const QImage raw(static_cast<uchar *>(d->pixels), d->sourceSize.width(), d->sourceSize.height(),
-                         d->stride, d->imageFormat);
-        d->image = d->maximumDimension > 0 &&
-                           (raw.width() > d->maximumDimension || raw.height() > d->maximumDimension)
-                       ? raw.scaled(d->maximumDimension, d->maximumDimension, Qt::KeepAspectRatio,
-                                    Qt::SmoothTransformation)
-                       : raw.copy();
-        if (d->image.isNull()) {
-            d->fail("image-copy-failed");
-            return;
-        }
-        if (!d->frames)
-            d->firstMs = d->elapsed.elapsed();
-        ++d->frames;
-        d->retries = 0;
-        // Schedule before signals: consumers may stop/switch in imageChanged.
-        d->next.start(d->frameInterval);
-        emit d->q->changed();
-        emit d->q->imageChanged();
+        d->processingImage = true;
+        d->processingGeneration = d->captureGeneration;
+        d->processingSize = QSize(int(d->allocated.width), int(d->allocated.height));
+        // Never copy the full-resolution frame on the GUI thread. The worker owns
+        // a mapping lease, and no new capture may overwrite it until completion.
+        d->processed.setFuture(QtConcurrent::run([mapping = d->mapping, size = d->processingSize,
+                                                stride = d->stride, format = d->imageFormat,
+                                                limit = d->maximumDimension] {
+            const QImage raw(static_cast<const uchar *>(mapping->address), size.width(), size.height(),
+                             stride, format);
+            const QImage thumbnail = limit > 0 && (raw.width() > limit || raw.height() > limit)
+                                         ? raw.scaled(limit, limit, Qt::KeepAspectRatio,
+                                                      Qt::SmoothTransformation)
+                                         : raw.copy();
+            return thumbnail.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        }));
     },
     [](void *data, ext_image_copy_capture_frame_v1 *frame, uint32_t reason) {
         auto *d = static_cast<Private *>(data);
@@ -370,7 +400,7 @@ const ext_image_copy_capture_frame_v1_listener WindowCaptureProbe::Private::fram
     }};
 void WindowCaptureProbe::Private::capture()
 {
-    if (!session || frame || !constrained || batch || !allocate())
+    if (!session || frame || processingImage || !constrained || batch || !allocate())
         return;
     frame = ext_image_copy_capture_session_v1_create_frame(session);
     transform = 0;
