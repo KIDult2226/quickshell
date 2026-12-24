@@ -375,17 +375,17 @@ const ext_image_copy_capture_frame_v1_listener WindowCaptureProbe::Private::fram
         d->processingSize = QSize(int(d->allocated.width), int(d->allocated.height));
         // Never copy the full-resolution frame on the GUI thread. The worker owns
         // a mapping lease, and no new capture may overwrite it until completion.
-        d->processed.setFuture(QtConcurrent::run([mapping = d->mapping, size = d->processingSize,
-                                                stride = d->stride, format = d->imageFormat,
-                                                limit = d->maximumDimension] {
-            const QImage raw(static_cast<const uchar *>(mapping->address), size.width(), size.height(),
-                             stride, format);
-            const QImage thumbnail = limit > 0 && (raw.width() > limit || raw.height() > limit)
-                                         ? raw.scaled(limit, limit, Qt::KeepAspectRatio,
-                                                      Qt::SmoothTransformation)
-                                         : raw.copy();
-            return thumbnail.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        }));
+        d->processed.setFuture(
+            QtConcurrent::run([mapping = d->mapping, size = d->processingSize, stride = d->stride,
+                               format = d->imageFormat, limit = d->maximumDimension] {
+                const QImage raw(static_cast<const uchar *>(mapping->address), size.width(), size.height(),
+                                 stride, format);
+                const QImage thumbnail =
+                    limit > 0 && (raw.width() > limit || raw.height() > limit)
+                        ? raw.scaled(limit, limit, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                        : raw.copy();
+                return thumbnail.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            }));
     },
     [](void *data, ext_image_copy_capture_frame_v1 *frame, uint32_t reason) {
         auto *d = static_cast<Private *>(data);

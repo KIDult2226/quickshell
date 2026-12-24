@@ -24,10 +24,7 @@ class CaptureTextureNode final : public QSGSimpleTextureNode {
 };
 } // namespace
 
-CaptureImage::CaptureImage(QQuickItem *parent) : QQuickItem(parent)
-{
-    setFlag(ItemHasContents);
-}
+CaptureImage::CaptureImage(QQuickItem *parent) : QQuickItem(parent) { setFlag(ItemHasContents); }
 
 void CaptureImage::updateImage(const QImage &image)
 {
@@ -37,7 +34,6 @@ void CaptureImage::updateImage(const QImage &image)
     ++m_imageRevision;
     update();
 }
-
 
 void CaptureImage::setFrame(WindowPreviewFrame *frame)
 {
@@ -49,9 +45,8 @@ void CaptureImage::setFrame(WindowPreviewFrame *frame)
     m_frame = frame;
     updateImage(frame ? frame->image() : QImage());
     if (frame) {
-        connect(frame, &WindowPreviewFrame::changed, this, [this] {
-            updateImage(m_frame ? m_frame->image() : QImage());
-        });
+        connect(frame, &WindowPreviewFrame::changed, this,
+                [this] { updateImage(m_frame ? m_frame->image() : QImage()); });
         connect(frame, &QObject::destroyed, this, [this] {
             updateImage(QImage());
             emit frameChanged();
@@ -74,9 +69,8 @@ void CaptureImage::setCapture(WindowCaptureProbe *capture)
     m_capture = capture;
     updateImage(capture ? capture->image() : QImage());
     if (capture) {
-        connect(capture, &WindowCaptureProbe::imageChanged, this, [this] {
-            updateImage(m_capture ? m_capture->image() : QImage());
-        });
+        connect(capture, &WindowCaptureProbe::imageChanged, this,
+                [this] { updateImage(m_capture ? m_capture->image() : QImage()); });
         connect(capture, &QObject::destroyed, this, [this] {
             updateImage(QImage());
             emit captureChanged();
@@ -113,7 +107,6 @@ QSGNode *CaptureImage::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
     }
 
     const QSize size = image.size().scaled(boundingRect().size().toSize(), Qt::KeepAspectRatio);
-    node->setRect((width() - size.width()) / 2, (height() - size.height()) / 2, size.width(),
-                  size.height());
+    node->setRect((width() - size.width()) / 2, (height() - size.height()) / 2, size.width(), size.height());
     return node;
 }

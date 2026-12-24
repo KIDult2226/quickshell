@@ -22,7 +22,6 @@ class CaptureImage : public QQuickItem {
     void captureChanged();
     void frameChanged();
 
-
   protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
 
