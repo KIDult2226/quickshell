@@ -7,7 +7,7 @@
 > **Y900 / 8E (SM8750) 专用 / specific**
 > - Legacy preview path was profiled on the Y900 Dux desktop; the current Dux Shell 2.0 stack uses `quickshell-mirror/quickshell` (`quickshell-git` package included in this release).
 >
-> **Branch**: `main` · **Release**: [`y900-20261218`](https://github.com/KIDult2226/quickshell/releases/tag/y900-20261218) · Fork branch `dms-preview-local` is legacy ClavisShell 1.x; release package is the current stack `quickshell-git` aarch64 build.
+> **Branch**: `main` (`0e8b6515`) · **Release**: [`y900-20261218`](https://github.com/KIDult2226/quickshell/releases/tag/y900-20261218) · Fork branch `dms-preview-local` is legacy ClavisShell 1.x; release package is the current stack `quickshell-git-0.3.2.r11.g9b0f339b-1-aarch64.pkg.tar.zst`.
 
 ---
 
